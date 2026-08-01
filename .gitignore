@@ -2,11 +2,15 @@
 .idea/
 *.iml
 .vscode/
+.trae/
 
 # 编译产物
 out/
 web/WEB-INF/classes/
 *.class
+
+# Maven 构建产物
+backend/target/
 
 # Tomcat 本地实例（含日志、临时文件）
 tomcat-instance/

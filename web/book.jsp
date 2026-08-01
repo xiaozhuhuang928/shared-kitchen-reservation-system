@@ -155,6 +155,18 @@
                             window.alert("请选择预约项！");
                             return false;
                         }
+                        // 校验预约人数（需求书要求填写）
+                        var personCount = Number(document.getElementById('personCount').value);
+                        if (!personCount || personCount < 1) {
+                            window.alert("请输入有效的预约人数（至少1人）！");
+                            return false;
+                        }
+                        // 校验联系方式（需求书要求填写）
+                        var contact = document.getElementById('contact').value.trim();
+                        if (!contact) {
+                            window.alert("请输入联系方式！");
+                            return false;
+                        }
                         return true;
                     }
 
@@ -269,6 +281,16 @@
 
                         </script>
 
+
+                        <%-- 需求书要求：预约时需填写预约人数和联系方式 --%>
+                        <div class="form-group" style="margin: 15px; text-align: center;">
+                            <label>预约人数:</label>
+                            <input type="number" name="personCount" id="personCount" min="1" max="20" value="1"
+                                   class="form-control" style="width: 100px; display: inline-block;" required>
+                            <label style="margin-left: 20px;">联系方式:</label>
+                            <input type="text" name="contact" id="contact" placeholder="请输入手机号"
+                                   class="form-control" style="width: 200px; display: inline-block;" required>
+                        </div>
 
                         <div class="submitTR text-center" style="margin: 15px">
                             <td colspan="2" align="center">

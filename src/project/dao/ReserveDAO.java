@@ -26,13 +26,16 @@ public class ReserveDAO {
     }
 
     public void add(Reserve bean) {
-        String sql = "insert into Reserve values(null, ?, ?, ?, ?, ?)";
+        // SQL 包含 8 列：id, time, name, fare, status, uid, person_count, contact
+        String sql = "insert into Reserve values(null, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection c = DBUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql);) {
             ps.setTimestamp(1, DateUtil.d2t(bean.getTime()));
             ps.setString(2, bean.getName());
             ps.setInt(3, bean.getFare());
             ps.setString(4, bean.getStatus());
             ps.setInt(5, bean.getUser().getId());
+            ps.setInt(6, bean.getPersonCount());
+            ps.setString(7, bean.getContact());
             ps.execute();
 
             ResultSet rs = ps.getGeneratedKeys();
@@ -107,6 +110,8 @@ public class ReserveDAO {
                 bean.setFare(rs.getInt("fare"));
                 bean.setStatus(rs.getString("status"));
                 bean.setUser(new UserDAO().get(rs.getInt("uid")));
+                bean.setPersonCount(rs.getInt("person_count"));
+                bean.setContact(rs.getString("contact"));
             }
         } catch (SQLException e) {
             e.printStackTrace();
@@ -137,6 +142,8 @@ public class ReserveDAO {
                 bean.setFare(rs.getInt("fare"));
                 bean.setStatus(rs.getString("status"));
                 bean.setUser(new UserDAO().get(rs.getInt("uid")));
+                bean.setPersonCount(rs.getInt("person_count"));
+                bean.setContact(rs.getString("contact"));
 
                 beans.add(bean);
             }
@@ -169,6 +176,8 @@ public class ReserveDAO {
                 bean.setFare(rs.getInt("fare"));
                 bean.setStatus(rs.getString("status"));
                 bean.setUser(new UserDAO().get(rs.getInt("uid")));
+                bean.setPersonCount(rs.getInt("person_count"));
+                bean.setContact(rs.getString("contact"));
 
                 beans.add(bean);
             }

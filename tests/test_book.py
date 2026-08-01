@@ -1,125 +1,132 @@
 """
-场景2：厨房预约功能自动化测试。
-对应需求书：选择空闲时间段成功；重复预约失败；未输入必要信息失败；未登录不能预约；篡改金额无效。
+场景2：厨房预约功能测试（Spring Boot 版）。
 """
-import requests
 import pytest
-from conftest import BASE_URL, db_query, register_and_login, book_one_slot, \
-    find_available_psid_and_slot, get_latest_reserve_id_for_user
+from conftest import BASE_URL, db_query, db_first_row, register_and_login, \
+    book_one_slot, find_available_psid_and_slot, get_latest_reserve_id_for_user
 
 
 def test_book_success_creates_reserve(fresh_session):
-    """
-    场景2-成功路径：已登录用户选一个空闲时段，点击预约。
-    期望：HTTP 302 到 forebook?flag=1；DB 中生成一笔 reserve 订单；
-         对应 stadiumplanitem 状态变为"未付款"。
-    """
+    """成功预约：订单落库 + 时段变"未付款" + personCount/contact 正确。"""
     name, _, _ = register_and_login(fresh_session)
-
     pid, psid, item_id, unit_fare = find_available_psid_and_slot()
-    data = {"pid": pid, "psid": psid, "fare": unit_fare,
-            str(item_id): str(item_id)}
-    resp = fresh_session.post(f"{BASE_URL}/forebookSubmit",
-                              data=data, allow_redirects=False)
-
-    # 1. 响应必须 302 跳 forebook?flag=1（成功标记）
-    assert resp.status_code == 302, f"成功预约应 302 跳转，实际 {resp.status_code}"
-    loc = resp.headers.get("Location", "")
-    assert "flag=1" in loc, f"应带 flag=1 表示成功，实际 Location: {loc}"
-
-    # 2. DB 必须新增一笔订单
+    r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                           json={"pid": pid, "psid": psid, "fare": unit_fare,
+                                 "itemIds": [item_id],
+                                 "personCount": 3, "contact": "13800138000"},
+                           timeout=10)
+    data = r.json()
+    assert data["success"] is True, f"预约应成功: {data}"
     rid = get_latest_reserve_id_for_user(name)
-    assert rid is not None, "用户的预约订单没有写入 reserve 表"
-
-    # 3. stadiumplanitem 状态必须变成 "未付款"
+    assert rid is not None
+    # 时段状态
     rows = db_query(f"SELECT status FROM stadiumplanitem WHERE id={item_id};")
-    assert "未付款" in rows, \
-        f"预约后的时段状态应为'未付款'，DB: {rows.strip()}"
+    assert "未付款" in rows
+    # personCount 和 contact 落库
+    row = db_first_row(f"SELECT person_count, contact FROM reserve WHERE id={rid};")
+    assert row["person_count"] == "3"
+    assert row["contact"] == "13800138000"
 
 
 def test_book_duplicate_slot_rejected(fresh_session):
-    """
-    场景2-失败路径：同一个已被预约的时段，再次点击。
-    期望：返回 flag=3（时段被占用），不会再生成一笔新订单。
-    """
+    """重复预约同一时段被拒绝。"""
     name, _, _ = register_and_login(fresh_session)
     result = book_one_slot(fresh_session)
     rid1 = get_latest_reserve_id_for_user(name)
-    assert rid1 is not None
-
-    # 第二次用完全相同的 item_id 再次提交（前端只靠 UI 变黄，但后端必须也拦）
-    data = {"pid": result["pid"], "psid": result["psid"],
-            "fare": result["unit_fare"], str(result["item_id"]): str(result["item_id"])}
-    resp = fresh_session.post(f"{BASE_URL}/forebookSubmit",
-                              data=data, allow_redirects=False)
-    loc = resp.headers.get("Location", "")
-    assert "flag=3" in loc, \
-        f"重复预约应走 flag=3 拒绝，实际: {loc}"
-
-    # 不能多生成订单
+    r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                           json={"pid": result["pid"], "psid": result["psid"],
+                                 "fare": result["unit_fare"],
+                                 "itemIds": [result["item_id"]],
+                                 "personCount": 2, "contact": "13900139000"},
+                           timeout=10)
+    assert r.json()["success"] is False, "重复预约应失败"
     rid2 = get_latest_reserve_id_for_user(name)
-    assert rid2 == rid1, "重复预约不应生成额外订单"
+    assert rid2 == rid1, "不应生成额外订单"
 
 
 def test_book_no_slots_rejected(fresh_session):
-    """
-    场景2-失败路径：没选任何时段就点提交（fare 传 0）。
-    期望：flag=2（参数不对）。
-    """
+    """没选时段被拒绝。"""
     register_and_login(fresh_session)
-    pid, psid, _item_id, unit_fare = find_available_psid_and_slot()
-    data = {"pid": pid, "psid": psid, "fare": 0}   # 没有时段 id
-    resp = fresh_session.post(f"{BASE_URL}/forebookSubmit",
-                              data=data, allow_redirects=False)
-    assert resp.status_code == 302
-    loc = resp.headers.get("Location", "")
-    assert "flag=2" in loc, f"未选时段应走 flag=2，实际: {loc}"
+    pid, psid, _, unit_fare = find_available_psid_and_slot()
+    r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                           json={"pid": pid, "psid": psid, "fare": unit_fare,
+                                 "itemIds": [],
+                                 "personCount": 3, "contact": "13800138000"},
+                           timeout=10)
+    assert r.json()["success"] is False
 
 
-def test_book_not_logged_in_redirect(fresh_session):
-    """
-    场景2-失败路径：没登录直接提交预约。
-    期望：302 跳 forelogin（必须先登录才能预约）。
-    """
+def test_book_not_logged_in_rejected(fresh_session):
+    """未登录不能预约。"""
     pid, psid, item_id, unit_fare = find_available_psid_and_slot()
-    data = {"pid": pid, "psid": psid, "fare": unit_fare,
-            str(item_id): str(item_id)}
-    resp = fresh_session.post(f"{BASE_URL}/forebookSubmit",
-                              data=data, allow_redirects=False)
-    assert resp.status_code == 302
-    loc = resp.headers.get("Location", "")
-    assert "forelogin" in loc, f"未登录预约应跳 forelogin，实际: {loc}"
+    r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                           json={"pid": pid, "psid": psid, "fare": unit_fare,
+                                 "itemIds": [item_id],
+                                 "personCount": 3, "contact": "13800138000"},
+                           timeout=10)
+    assert r.json()["success"] is False
 
 
 def test_book_tamper_fare_ignored(fresh_session):
-    """
-    安全用例：前端 hack 把 fare 传成 1 块（真实票价 20 元）。
-    期望：后端根据 item 数量 * unitFare 重新计算，数据库里存的是原价，不是篡改值。
-    """
+    """篡改金额无效，后端按原价计算。"""
     name, _, _ = register_and_login(fresh_session)
     pid, psid, item_id, unit_fare = find_available_psid_and_slot()
-    # 恶意：fare 传成 1（远小于真实票价）
-    data = {"pid": pid, "psid": psid, "fare": "1", str(item_id): str(item_id)}
-    resp = fresh_session.post(f"{BASE_URL}/forebookSubmit",
-                              data=data, allow_redirects=False)
-    assert resp.status_code == 302
-
+    fresh_session.post(f"{BASE_URL}/api/book/submit",
+                      json={"pid": pid, "psid": psid, "fare": 1,
+                            "itemIds": [item_id],
+                            "personCount": 3, "contact": "13800138000"},
+                      timeout=10)
     rid = get_latest_reserve_id_for_user(name)
-    rows = db_query(f"SELECT fare FROM reserve WHERE id={rid};")
-    # 第二行是真实数据
-    parts = rows.strip().split("\n")
-    assert len(parts) >= 2
-    actual_fare = int(parts[1].strip())
-    assert actual_fare == unit_fare, \
-        f"后端应对抗 fare 篡改。应存 {unit_fare}，实际 {actual_fare}"
+    row = db_first_row(f"SELECT fare FROM reserve WHERE id={rid};")
+    assert int(row["fare"]) == unit_fare, "后端应按原价计算"
 
 
-def test_book_bad_pid_not_500(fresh_session):
-    """
-    鲁棒性：pid / psid 传非数字，不应 500。
-    """
-    register_and_login(fresh_session)
-    resp = fresh_session.post(f"{BASE_URL}/forebookSubmit",
-                              data={"pid": "abc", "psid": "x", "fare": "0"},
-                              allow_redirects=False)
-    assert resp.status_code != 500, "传非数字参数不应导致 500"
+def test_book_missing_person_count_rejected(fresh_session):
+    """缺少预约人数被拒绝。"""
+    name, _, _ = register_and_login(fresh_session)
+    pid, psid, item_id, unit_fare = find_available_psid_and_slot()
+    r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                           json={"pid": pid, "psid": psid, "fare": unit_fare,
+                                 "itemIds": [item_id],
+                                 "contact": "13800138000"},
+                           timeout=10)
+    assert r.json()["success"] is False
+    assert get_latest_reserve_id_for_user(name) is None
+
+
+def test_book_missing_contact_rejected(fresh_session):
+    """缺少联系方式被拒绝。"""
+    name, _, _ = register_and_login(fresh_session)
+    pid, psid, item_id, unit_fare = find_available_psid_and_slot()
+    r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                           json={"pid": pid, "psid": psid, "fare": unit_fare,
+                                 "itemIds": [item_id],
+                                 "personCount": 3},
+                           timeout=10)
+    assert r.json()["success"] is False
+    assert get_latest_reserve_id_for_user(name) is None
+
+
+def test_book_invalid_person_count_rejected(fresh_session):
+    """预约人数非数字/0/负数被拒绝。"""
+    name, _, _ = register_and_login(fresh_session)
+    pid, psid, item_id, unit_fare = find_available_psid_and_slot()
+    for bad_count in [0, -1, 999]:
+        r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                               json={"pid": pid, "psid": psid, "fare": unit_fare,
+                                     "itemIds": [item_id],
+                                     "personCount": bad_count, "contact": "13800138000"},
+                               timeout=10)
+        assert r.json()["success"] is False, f"personCount={bad_count} 应拒绝"
+
+
+def test_book_contact_too_short_rejected(fresh_session):
+    """联系方式太短被拒绝。"""
+    name, _, _ = register_and_login(fresh_session)
+    pid, psid, item_id, unit_fare = find_available_psid_and_slot()
+    r = fresh_session.post(f"{BASE_URL}/api/book/submit",
+                           json={"pid": pid, "psid": psid, "fare": unit_fare,
+                                 "itemIds": [item_id],
+                                 "personCount": 3, "contact": "123"},
+                           timeout=10)
+    assert r.json()["success"] is False

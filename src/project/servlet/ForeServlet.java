@@ -254,12 +254,33 @@ public class ForeServlet extends  BaseForeServlet{
         if (fare < 0) {
             return "@forebook?flag=2";
         }
+        /* 2.1 预约人数和联系方式校验（需求书要求填写） */
+        String personCountStr = request.getParameter("personCount");
+        String contact = request.getParameter("contact");
+        if (personCountStr == null || personCountStr.isEmpty()
+                || contact == null || contact.trim().isEmpty()) {
+            return "@forebook?flag=2";
+        }
+        int personCount;
+        try {
+            personCount = Integer.parseInt(personCountStr);
+        } catch (NumberFormatException e) {
+            return "@forebook?flag=2";
+        }
+        if (personCount < 1 || personCount > 20) {
+            return "@forebook?flag=2";
+        }
+        contact = contact.trim();
+        if (contact.length() < 6 || contact.length() > 20) {
+            return "@forebook?flag=2";
+        }
         /* 3. 收集预约时段 id（除了 pid/psid/fare 以外的参数名都是时段 id） */
         List<Integer> itemIds = new ArrayList<>();
         Enumeration<String> all = request.getParameterNames();
         while (all.hasMoreElements()) {
             String k = all.nextElement();
-            if ("pid".equals(k) || "psid".equals(k) || "fare".equals(k)) continue;
+            if ("pid".equals(k) || "psid".equals(k) || "fare".equals(k)
+                    || "personCount".equals(k) || "contact".equals(k)) continue;
             try {
                 int itemId = Integer.parseInt(k);
                 itemIds.add(itemId);
@@ -303,6 +324,8 @@ public class ForeServlet extends  BaseForeServlet{
         reserve.setFare(realFare);
         reserve.setStatus("未付款");
         reserve.setUser(user);
+        reserve.setPersonCount(personCount);
+        reserve.setContact(contact);
         reserveDAO.add(reserve);
 
         /* 7. 逐个时段把状态改成"未付款"+ 新增订单项 */

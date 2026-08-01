@@ -1,0 +1,29 @@
+# Spring Boot 配置文件
+# 小白讲解：这个文件是 Spring Boot 的"大脑"，所有配置都在这里
+
+server:
+  port: 8081  # 用 8081 端口，避免和旧 Tomcat 的 8080 冲突
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  # 数据库连接配置
+  datasource:
+    url: jdbc:mysql://localhost:3306/project?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  # 实体类扫描包
+  type-aliases-package: com.kitchen.entity
+  configuration:
+    # 驼峰命名自动映射：Java 的 personCount → 数据库的 person_count
+    map-underscore-to-camel-case: true
+    # 控制台打印 SQL（开发调试用，上线可关）
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  # Mapper XML 文件位置（复杂 SQL 写在这里）
+  mapper-locations: classpath:mapper/*.xml

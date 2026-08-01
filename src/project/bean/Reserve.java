@@ -16,6 +16,8 @@ public class Reserve {
     private String name;
     private int fare;
     private String status;
+    private int personCount;  // 预约人数（需求书要求填写）
+    private String contact;   // 联系方式（需求书要求填写）
     private Place place;
     private PlaceStadium placeStadium;
     private User user;
@@ -59,6 +61,26 @@ public class Reserve {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    /** 获取预约人数 */
+    public int getPersonCount() {
+        return personCount;
+    }
+
+    /** 设置预约人数 */
+    public void setPersonCount(int personCount) {
+        this.personCount = personCount;
+    }
+
+    /** 获取联系方式 */
+    public String getContact() {
+        return contact;
+    }
+
+    /** 设置联系方式 */
+    public void setContact(String contact) {
+        this.contact = contact;
     }
 
     public Place getPlace() {
