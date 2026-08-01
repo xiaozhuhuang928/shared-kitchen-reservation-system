@@ -1,0 +1,50 @@
+/* 全局样式：所有页面共用的基础样式 */
+
+/* 页面背景色 */
+body {
+  margin: 0;
+  background-color: #f5f5f5;
+  font-family: "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+  color: #333;
+}
+
+/* 内容区最小高度，保证页脚始终在底部 */
+.app-main {
+  min-height: calc(100vh - 120px);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+/* ===== 预约页时段网格的颜色规则 ===== */
+/* 空闲格子：白色，可点击 */
+.cell-free {
+  background-color: #ffffff;
+  cursor: pointer;
+  border: 1px solid #ccc;
+}
+/* 选中的空闲格子：绿色 */
+.cell-selected {
+  background-color: #7fff00;
+  cursor: pointer;
+  border: 1px solid #ccc;
+}
+/* 占用/未付款/审核中：黄色，不可点 */
+.cell-busy {
+  background-color: #ffff00;
+  border: 1px solid #ccc;
+  color: #cc0000;
+  text-align: center;
+}
+/* 维护中：灰色，不可点 */
+.cell-maintain {
+  background-color: #999999;
+  border: 1px solid #ccc;
+}
+/* 表格通用样式 */
+.book-table td, .book-table th {
+  text-align: center;
+  padding: 6px 4px;
+  min-width: 60px;
+  height: 36px;
+}
