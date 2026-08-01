@@ -1,0 +1,23 @@
+# IDE 配置
+.idea/
+*.iml
+.vscode/
+
+# 编译产物
+out/
+web/WEB-INF/classes/
+*.class
+
+# Tomcat 本地实例（含日志、临时文件）
+tomcat-instance/
+
+# Python 缓存
+__pycache__/
+.pytest_cache/
+*.pyc
+tests/test_report.html
+
+# 系统文件
+*.lnk
+Thumbs.db
+.DS_Store
